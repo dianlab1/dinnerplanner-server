@@ -1,42 +1,42 @@
 const express = require("express");
-const cheerio = require("cheerio");
 const cors = require("cors");
+const { fetchPage, PageError } = require("./fetch-page");
+const { findRecipeInHtml } = require("./recipe");
 
 const app = express();
 
 app.use(cors());
 
 app.get("/api/recipe", async (req, res) => {
-  const targetUrl = req.query.url;
-
-  const response = await fetch(targetUrl);
-  const html = await response.text();
-
-  const $ = cheerio.load(html);
-  const scripts = $('script[type="application/ld+json"]');
-
-  let recipeData = null;
-
-  scripts.each((i, el) => {
-    try {
-      const data = JSON.parse($(el).html());
-
-      if (data["@type"] === "Recipe") {
-        recipeData = data;
-      } else if (data["@graph"]) {
-        recipeData = data["@graph"].find(
-          item => item["@type"] === "Recipe"
-        );
-      }
-
-    } catch (e) {
-      console.log("Couldn't parse one:", e);
+  try {
+    if (typeof req.query.url !== "string" || !req.query.url) {
+      throw new PageError(400, "Paste a recipe link first.");
     }
+
+    const recipe = findRecipeInHtml(await fetchPage(req.query.url));
+
+    if (!recipe) {
+      throw new PageError(404, "Sorry, we couldn't find a recipe at this link.");
+    }
+
+    res.json(recipe);
+  } catch (error) {
+    if (!(error instanceof PageError)) {
+      console.error("Recipe request failed:", error);
+    }
+    res.status(error.status || 500).json({
+      error: error instanceof PageError
+        ? error.message
+        : "Something went wrong fetching that recipe. Please try again."
+    });
+  }
+});
+
+if (require.main === module) {
+  const port = process.env.PORT || 3000;
+  app.listen(port, () => {
+    console.log(`Server running on port ${port}`);
   });
+}
 
-  res.json(recipeData);
-});
-
-app.listen(3000, () => {
-  console.log("Server running on http://localhost:3000");
-});
+module.exports = app;
