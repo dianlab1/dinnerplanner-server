@@ -57,6 +57,11 @@ async function checkUrl(text) {
 }
 
 async function fetchPage(link) {
+  return (await openPage(link)).text;
+}
+
+// Returns the text of a page, and the address it ended at after redirects
+async function openPage(link, headers = {}) {
   const signal = AbortSignal.timeout(TIMEOUT);
 
   try {
@@ -69,7 +74,8 @@ async function fetchPage(link) {
         headers: {
           "User-Agent": "Mozilla/5.0 (compatible; DinnerPlanner/1.0)",
           "Accept": "text/html,application/xhtml+xml",
-          "Accept-Language": "en"
+          "Accept-Language": "en",
+          ...headers
         }
       });
 
@@ -90,7 +96,7 @@ async function fetchPage(link) {
         throw new PageError(502, "That website isn't working right now. Try again later.");
       }
 
-      return await readText(response);
+      return { text: await readText(response), url: url.href };
     }
   } catch (error) {
     if (error instanceof PageError) {
@@ -121,4 +127,4 @@ async function readText(response) {
   return Buffer.concat(parts).toString("utf8");
 }
 
-module.exports = { fetchPage, isPrivateAddress, PageError };
+module.exports = { fetchPage, openPage, isPrivateAddress, PageError };
