@@ -2,6 +2,7 @@ const express = require("express");
 const cors = require("cors");
 const { fetchPage, PageError } = require("./fetch-page");
 const { findRecipeInHtml } = require("./recipe");
+const { socialSite, fetchCaption } = require("./social");
 
 const app = express();
 
@@ -11,6 +12,11 @@ app.get("/api/recipe", async (req, res) => {
   try {
     if (typeof req.query.url !== "string" || !req.query.url) {
       throw new PageError(400, "Paste a recipe link first.");
+    }
+
+    if (socialSite(req.query.url)) {
+      res.json({ caption: await fetchCaption(req.query.url) });
+      return;
     }
 
     const recipe = findRecipeInHtml(await fetchPage(req.query.url));
